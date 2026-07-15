@@ -1,0 +1,31 @@
+@apiKey = your-api-key-here
+
+###
+POST http://localhost:3055/api/v1/user/signup
+Content-Type: application/json
+x-api-key: {{apiKey}}
+
+{
+    "userName" : "duckim123",
+    "email" : "duckim1233@gmail.com",
+    "password" : "duckim1233"
+}
+
+###
+POST http://localhost:3055/api/v1/user/login
+Content-Type: application/json
+x-api-key: {{apiKey}}
+
+{
+    "userNameOrEmail" : "duckim1233@gmail.com",
+    "password" : "duckim1233"
+}
+
+###
+POST http://localhost:3055/api/v1/user/access/duckim123
+Content-Type: application/json
+x-api-key: {{apiKey}}
+
+{
+    "codeVerify" : "123456"
+}
