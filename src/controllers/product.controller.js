@@ -2,6 +2,7 @@
 const { CREATED, OK } = require('../core/success.respone');
 const { InternalServerError, BadRequestError } = require('../core/error.respone');
 const ProductFactory = require('../services/product.service');
+const { isAdmin } = require('../auth/rbac');
 
 class productControllers {
   uploadImage = async ( req , res , next ) => {
@@ -25,25 +26,23 @@ class productControllers {
   }
 
   publishProduct = async ( req , res , next ) => {
-    console.log(req.params.id);
-    console.log( req.user);
     new CREATED({
       message: 'Publish product success',
       metadata: await ProductFactory.publishProductByShop( {
         product_shop : req.user,
-        product_id : req.params.id
+        product_id : req.params.id,
+        isAdmin: isAdmin(req)
       })
     }).send(res);
   }
 
   unPublishProduct = async ( req , res , next ) => {
-    console.log(req.params.id);
-    console.log( req.user);
     new CREATED({
       message: 'UnPublish product success',
       metadata: await ProductFactory.unPublishProductByShop( {
         product_shop : req.user,
-        product_id : req.params.id
+        product_id : req.params.id,
+        isAdmin: isAdmin(req)
       })
     }).send(res);
   }
@@ -102,18 +101,10 @@ class productControllers {
 
   // update
   updateProduct = async (req, res, next) => {
-    // console.log(req.params.productId);
-    // console.log({
-    //   ...req.body,
-    //   product_shop : req.user
-    //   });
     new OK ({
       message: 'update product success',
-      metadata: await ProductFactory.update( req.body.product_type , req.params.productId ,
-        {
-        ...req.body,
-        product_shop : req.user
-        }
+      metadata: await ProductFactory.update( req.body.product_type , req.params.productId , req.body,
+        { shopName: req.user, isAdmin: isAdmin(req) }
       )
     }).send(res);
   }

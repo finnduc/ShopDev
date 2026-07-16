@@ -1,4 +1,5 @@
 const crypto = require('crypto');
+const mongoose = require('mongoose');
 const { BadRequestError, NotFoundRequestError } = require('../core/error.respone');
 const orderModel = require('../models/order.model');
 const { checkProductByServer } = require('../models/repositories/product.repo');
@@ -62,83 +63,95 @@ class CheckoutService {
             throw new BadRequestError('address is required', 400);
         }
 
+        // price lookup reads outside the transaction: no writes yet, nothing to roll back
         const { shop_order_ids_new, checkoutOrder } = await CheckoutService.checkoutReview({ userId, shop_order_ids });
 
         const order_id = crypto.randomUUID();
 
-        // reserve (decrement) stock for every line item; roll back anything already
-        // reserved for this order if a later item turns out to be out of stock
-        const reserved = [];
+        const session = await mongoose.startSession();
         try {
-            for (const shopOrder of shop_order_ids_new) {
-                for (const item of shopOrder.items_products) {
-                    await InventoryService.reserve({
-                        productId: item.productId,
-                        quantity: item.quantity,
-                        reservationId: order_id
-                    });
-                    reserved.push(item);
+            let newOrder;
+            await session.withTransaction(async () => {
+                // reserve (decrement) stock for every line item; if any item is out of
+                // stock this throws and the whole transaction (including earlier
+                // reservations in this same order) is rolled back atomically
+                for (const shopOrder of shop_order_ids_new) {
+                    for (const item of shopOrder.items_products) {
+                        await InventoryService.reserve({
+                            productId: item.productId,
+                            quantity: item.quantity,
+                            reservationId: order_id
+                        }, session);
+                    }
                 }
-            }
-        } catch (error) {
-            for (const item of reserved) {
-                await InventoryService.release({
-                    productId: item.productId,
-                    quantity: item.quantity,
-                    reservationId: order_id
-                });
-            }
-            throw error;
+
+                const created = await orderModel.create([{
+                    order_id,
+                    shop_order_ids: shop_order_ids_new,
+                    adddress: address,
+                    totalPrice: checkoutOrder.totalPrice,
+                    totalApplyDiscount: checkoutOrder.totalApplyDiscount,
+                    payment: { method: 'COD', status: 'pending' },
+                    user: userId,
+                    code: crypto.randomBytes(4).toString('hex').toUpperCase(),
+                    status: 'pending'
+                }], { session });
+                newOrder = created[0];
+            });
+            return newOrder;
+        } finally {
+            await session.endSession();
         }
-
-        const newOrder = await orderModel.create({
-            order_id,
-            shop_order_ids: shop_order_ids_new,
-            adddress: address,
-            totalPrice: checkoutOrder.totalPrice,
-            totalApplyDiscount: checkoutOrder.totalApplyDiscount,
-            payment: { method: 'COD', status: 'pending' },
-            user: userId,
-            code: crypto.randomBytes(4).toString('hex').toUpperCase(),
-            status: 'pending'
-        });
-
-        return newOrder;
     }
 
     static async getOrdersByUser(userId) {
         return await orderModel.find({ user: userId }).sort({ createdAt: -1 }).lean();
     }
 
-    static async getOrderById({ userId, orderId }) {
-        const order = await orderModel.findOne({ _id: orderId, user: userId }).lean();
+    static async getOrderById({ userId, orderId, isAdmin = false }) {
+        const filter = { _id: orderId };
+        if (!isAdmin) {
+            filter.user = userId;
+        }
+        const order = await orderModel.findOne(filter).lean();
         if (!order) {
             throw new NotFoundRequestError('Order not found', 404);
         }
         return order;
     }
 
-    static async cancelOrder({ userId, orderId }) {
-        const order = await orderModel.findOneAndUpdate(
-            { _id: orderId, user: userId, status: 'pending' },
-            { status: 'cancelled' },
-            { new: true }
-        );
-        if (!order) {
-            throw new BadRequestError('Order not found or can no longer be cancelled', 400);
-        }
+    static async cancelOrder({ userId, orderId, isAdmin = false }) {
+        const session = await mongoose.startSession();
+        try {
+            let order;
+            await session.withTransaction(async () => {
+                const filter = { _id: orderId, status: 'pending' };
+                if (!isAdmin) {
+                    filter.user = userId;
+                }
+                order = await orderModel.findOneAndUpdate(
+                    filter,
+                    { status: 'cancelled' },
+                    { new: true, session }
+                );
+                if (!order) {
+                    throw new BadRequestError('Order not found or can no longer be cancelled', 400);
+                }
 
-        for (const shopOrder of order.shop_order_ids) {
-            for (const item of shopOrder.items_products) {
-                await InventoryService.release({
-                    productId: item.productId,
-                    quantity: item.quantity,
-                    reservationId: order.order_id
-                });
-            }
+                for (const shopOrder of order.shop_order_ids) {
+                    for (const item of shopOrder.items_products) {
+                        await InventoryService.release({
+                            productId: item.productId,
+                            quantity: item.quantity,
+                            reservationId: order.order_id
+                        }, session);
+                    }
+                }
+            });
+            return order;
+        } finally {
+            await session.endSession();
         }
-
-        return order;
     }
 }
 

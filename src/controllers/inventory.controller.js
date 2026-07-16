@@ -1,5 +1,6 @@
 const { OK } = require('../core/success.respone');
 const InventoryService = require('../services/inventory.service');
+const { isAdmin } = require('../auth/rbac');
 
 class InventoryController {
     getStock = async (req, res, next) => {
@@ -15,7 +16,8 @@ class InventoryController {
             metadata: await InventoryService.restock({
                 productId: req.params.productId,
                 shopId: req.user,
-                quantity: req.body.quantity
+                quantity: req.body.quantity,
+                isAdmin: isAdmin(req)
             })
         }).send(res);
     }

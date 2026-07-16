@@ -1,5 +1,10 @@
 const DiscountService = require("../services/discount.service");
 const { CREATED, OK } = require("../core/success.respone");
+const { isAdmin } = require("../auth/rbac");
+
+// admins may target another shop's discount by passing shopName explicitly;
+// everyone else is always scoped to their own
+const resolveShopName = (req) => (isAdmin(req) && req.body.shopName) ? req.body.shopName : req.user;
 
 class DiscountController {
     createDiscountCode = async (req, res, next) => {
@@ -17,7 +22,7 @@ class DiscountController {
             message: 'Update discount code success',
             metadata: await DiscountService.updateDiscountCode({
                 codeId: req.body.codeId,
-                shopName: req.user,
+                shopName: resolveShopName(req),
                 updateFields: req.body.updateFields
             })
         }).send(res);
@@ -67,7 +72,7 @@ class DiscountController {
             message: 'Delete discount code success',
             metadata: await DiscountService.deleteDiscountcode({
                 codeId: req.body.codeId,
-                shopName: req.user
+                shopName: resolveShopName(req)
             })
         }).send(res);
     }

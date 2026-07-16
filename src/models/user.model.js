@@ -9,7 +9,7 @@ const userSchema = new Schema({
     userName: { type: String, required: true, unique: true },
     email: { type: String, required: true, unique: true, lowercase: true },
     password: { type: String, required: true },
-    role: { type: String, default: 'user' },
+    role: { type: String, enum: ['user', 'shop', 'admin'], default: 'user' },
     confirmationCode: { type: Boolean, default: false },
 }, {
     timestamps: true,

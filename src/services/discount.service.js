@@ -53,26 +53,36 @@ class DiscountService {
 
         // create discount code
         // usage counters always start from zero server-side, never trust client input for these
+        // (the findOne check above is a fast-path; the unique partial index on the model is
+        // the real guard against a concurrent duplicate create - caught below)
 
-        const newDiscount = await discount.create({
-            discount_name : name,
-            discount_desc : desc,
-            discount_type : type,
-            discount_value : value,
-            discount_code : code,
-            discount_start_date : new Date(start_date),
-            discount_end_date : new Date(end_date),
-            discount_max_value : max_value,
-            discount_max_user : max_user,
-            discount_user_count : 0,
-            discount_users_used : [],
-            discount_max_uses_per_user : max_uses_per_user || 5,
-            discount_min_order_value : min_order_value || 0,
-            discount_shopId : shopName,
-            discount_is_active : is_active ?? true,
-            discount_applies_to : applies_to,
-            discount_products_ids : applies_to === "all" ? [] : products_ids,
-        })
+        let newDiscount;
+        try {
+            newDiscount = await discount.create({
+                discount_name : name,
+                discount_desc : desc,
+                discount_type : type,
+                discount_value : value,
+                discount_code : code,
+                discount_start_date : new Date(start_date),
+                discount_end_date : new Date(end_date),
+                discount_max_value : max_value,
+                discount_max_user : max_user,
+                discount_user_count : 0,
+                discount_users_used : [],
+                discount_max_uses_per_user : max_uses_per_user || 5,
+                discount_min_order_value : min_order_value || 0,
+                discount_shopId : shopName,
+                discount_is_active : is_active ?? true,
+                discount_applies_to : applies_to,
+                discount_products_ids : applies_to === "all" ? [] : products_ids,
+            })
+        } catch (error) {
+            if (error.code === 11000) {
+                throw new BadRequestError('Discount code already exists' , 400);
+            }
+            throw error;
+        }
 
         await delCache(discountLookupKey(shopName, code));
 

@@ -13,8 +13,8 @@ const { inventory } = require('../src/models/inventory.model');
 const orderModel = require('../src/models/order.model');
 
 const API_KEY = 'test-api-key-for-jest-5';
-const shop = { userName: 'jestinvshop', email: 'jestinvshop@example.com', password: 'jestpass123' };
-const otherShop = { userName: 'jestinvother', email: 'jestinvother@example.com', password: 'jestpass123' };
+const shop = { userName: 'jestinvshop', email: 'jestinvshop@example.com', password: 'jestpass123', role: 'shop' };
+const otherShop = { userName: 'jestinvother', email: 'jestinvother@example.com', password: 'jestpass123', role: 'shop' };
 
 let shopToken, otherToken, productId;
 

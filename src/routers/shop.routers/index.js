@@ -1,8 +1,11 @@
 const express = require('express');
 const productControllers = require('../../controllers/product.controller');
 const { authentication } = require('../../auth/authUtils');
+const { requireRole } = require('../../auth/rbac');
 const asyncHandler = require('../../helpers/asyncHandle');
 const upload = require('../../helpers/upload');
+const validate = require('../../helpers/validate');
+const productValidation = require('../../validations/product.validation');
 const router = express.Router();
 
 
@@ -67,9 +70,10 @@ router.get('/:product_id', asyncHandler( productControllers.findProducts)); // g
 // authentication
 
 router.use(authentication);
+router.use(requireRole('shop', 'admin')); // everything below manages a shop's own catalog
 
 // update product
-router.patch('/:productId' , asyncHandler( productControllers.updateProduct)) // update product
+router.patch('/:productId' , validate(productValidation.update), asyncHandler( productControllers.updateProduct)) // update product
 
 /**
  * @openapi
@@ -117,7 +121,7 @@ router.post('/upload', upload.single('image'), asyncHandler( productControllers.
  *     responses:
  *       201: { description: Product created (as draft) }
  */
-router.post('/createProduct', asyncHandler( productControllers.createProduct)); // create product
+router.post('/createProduct', validate(productValidation.create), asyncHandler( productControllers.createProduct)); // create product
 
 /**
  * @openapi

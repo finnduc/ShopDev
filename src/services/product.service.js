@@ -42,34 +42,37 @@ class ProductFactory {
     }
 
     // put
-    static async publishProductByShop({ product_shop , product_id }) {
-        return await publishProductByShop({ product_shop , product_id });
+    static async publishProductByShop({ product_shop , product_id , isAdmin = false }) {
+        return await publishProductByShop({ product_shop , product_id , isAdmin });
     }
 
-    static async unPublishProductByShop({ product_shop , product_id }) {
-        return await unPublishProductByShop({ product_shop , product_id });
+    static async unPublishProductByShop({ product_shop , product_id , isAdmin = false }) {
+        return await unPublishProductByShop({ product_shop , product_id , isAdmin });
     }
     //END PUT
 
     //patch
-    static async update( type , product_id , payload ) {
+    static async update( type , product_id , payload , ownerContext ) {
         const checkPayload = checkPayloadProduct(payload);
+        // ownership is derived from the caller's identity (ownerContext), never from
+        // client-supplied data - product_shop must not be settable through an update
+        delete checkPayload.product_shop;
         switch( type ) {
             case 'Keyboard' :
                 const keyboardInstance = new Keyboard( checkPayload );
-                return await keyboardInstance.updateProduct( product_id );
+                return await keyboardInstance.updateProduct( product_id , ownerContext );
             case 'Mouse' :
                 const mouseInstance = new Mouse( checkPayload );
-                return await mouseInstance.updateProduct( product_id );
+                return await mouseInstance.updateProduct( product_id , ownerContext );
             case 'Headphone' :
                 const headphoneInstance = new Headphone( checkPayload );
-                return await headphoneInstance.updateProduct( product_id );
+                return await headphoneInstance.updateProduct( product_id , ownerContext );
             case 'ComputerMonitor' :
                 const computerMonitorInstance = new ComputerMonitor( checkPayload );
-                return await computerMonitorInstance.updateProduct( product_id );
+                return await computerMonitorInstance.updateProduct( product_id , ownerContext );
             case 'Loudspeaker' :
                 const loudspeakerInstance = new Loudspeaker( checkPayload );
-                return await loudspeakerInstance.updateProduct( product_id );
+                return await loudspeakerInstance.updateProduct( product_id , ownerContext );
         }
     }
 
@@ -135,8 +138,8 @@ class Product {
     }
 
     // update product
-    async updateProducts ( product_id , payload ) {
-        return await updateProductById({ product_id , payload , model: product });
+    async updateProducts ( product_id , payload , ownerContext ) {
+        return await updateProductById({ product_id , payload , model: product , ownerContext });
     }
 }
 
@@ -159,15 +162,15 @@ class Keyboard extends Product {
     }
 
     // update
-    async updateProduct ( product_id ) {
+    async updateProduct ( product_id , ownerContext ) {
         // remove attributes have null, undefine
         const objectParams = this
 
         if(objectParams.product_attributes) {
-            await updateProductById({ product_id , payload : objectParams.product_attributes  , model: keyboard} )
+            await updateProductById({ product_id , payload : objectParams.product_attributes  , model: keyboard , ownerContext} )
         }
 
-        const updateProduct = await super.updateProducts( product_id , objectParams );
+        const updateProduct = await super.updateProducts( product_id , objectParams , ownerContext );
         return updateProduct;
     }
 }
@@ -192,15 +195,15 @@ class Mouse extends Product {
 
 
     // update
-    async updateProduct ( product_id ) {
+    async updateProduct ( product_id , ownerContext ) {
         // remove attributes have null, undefine
         const objectParams = this
 
         if(objectParams.product_attributes) {
-            await updateProductById({ product_id , payload : objectParams.product_attributes  , model: mouse} )
+            await updateProductById({ product_id , payload : objectParams.product_attributes  , model: mouse , ownerContext} )
         }
 
-        const updateProduct = await super.updateProducts( product_id , objectParams );
+        const updateProduct = await super.updateProducts( product_id , objectParams , ownerContext );
         return updateProduct;
     }
 }
@@ -225,15 +228,15 @@ class Headphone extends Product {
 
 
     //update
-    async updateProduct ( product_id ) {
+    async updateProduct ( product_id , ownerContext ) {
         // remove attributes have null, undefine
         const objectParams = this
 
         if(objectParams.product_attributes) {
-            await updateProductById({ product_id , payload : objectParams.product_attributes  , model: headphone} )
+            await updateProductById({ product_id , payload : objectParams.product_attributes  , model: headphone , ownerContext} )
         }
 
-        const updateProduct = await super.updateProducts( product_id , objectParams );
+        const updateProduct = await super.updateProducts( product_id , objectParams , ownerContext );
         return updateProduct;
     }
 }
@@ -248,7 +251,7 @@ class ComputerMonitor extends Product {
         if(!newComputerMonitor) {
             throw new BadRequestError('Error from createProduct');
         }
-        const newProduct = await super.createProducts(newComputerMonitor._id);
+        const newProduct = await super.createProduct(newComputerMonitor._id);
         if(!newProduct) {
             throw new BadRequestError('Error from createProduct');
         }
@@ -257,15 +260,15 @@ class ComputerMonitor extends Product {
     }
 
     // update
-    async updateProduct ( product_id ) {
+    async updateProduct ( product_id , ownerContext ) {
         // remove attributes have null, undefine
         const objectParams = this
 
         if(objectParams.product_attributes) {
-            await updateProductById({ product_id , payload : objectParams.product_attributes  , model: computermonitor} )
+            await updateProductById({ product_id , payload : objectParams.product_attributes  , model: computermonitor , ownerContext} )
         }
 
-        const updateProduct = await super.updateProducts( product_id , objectParams );
+        const updateProduct = await super.updateProducts( product_id , objectParams , ownerContext );
         return updateProduct;
     }
 }
@@ -288,15 +291,15 @@ class Loudspeaker extends Product {
     }
 
     // update
-    async updateProduct ( product_id ) {
+    async updateProduct ( product_id , ownerContext ) {
         // remove attributes have null, undefine
         const objectParams = this
 
         if(objectParams.product_attributes) {
-            await updateProductById({ product_id , payload : objectParams.product_attributes  , model: loudspeaker} )
+            await updateProductById({ product_id , payload : objectParams.product_attributes  , model: loudspeaker , ownerContext} )
         }
 
-        const updateProduct = await super.updateProducts( product_id , objectParams );
+        const updateProduct = await super.updateProducts( product_id , objectParams , ownerContext );
         return updateProduct;
     }
 };

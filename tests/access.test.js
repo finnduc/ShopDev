@@ -5,6 +5,7 @@ require('dotenv').config();
 const request = require('supertest');
 const mongoose = require('mongoose');
 const redisClient = require('../src/helpers/redis');
+const { getCache } = require('../src/helpers/cache');
 const app = require('../src/app');
 const apiKeyModel = require('../src/models/apiKey.model');
 const userModel = require('../src/models/user.model');
@@ -129,5 +130,88 @@ describe('Access API', () => {
             .set('x-client-id', testUser.userName);
 
         expect(res.status).toBe(401);
+    });
+});
+
+describe('Email verification (per-user OTP)', () => {
+    const otpUser = { userName: 'jestotpuser', email: 'jestotpuser@example.com', password: 'jestpass123' };
+
+    beforeAll(async () => {
+        await userModel.deleteMany({ email: otpUser.email });
+        await request(app).post('/api/v1/user/signup').set('x-api-key', API_KEY).send(otpUser);
+    });
+
+    afterAll(async () => {
+        await userModel.deleteMany({ email: otpUser.email });
+    });
+
+    test('wrong code is rejected', async () => {
+        const res = await request(app)
+            .post(`/api/v1/user/access/${otpUser.userName}`)
+            .set('x-api-key', API_KEY)
+            .send({ codeVerify: '000000' });
+
+        expect(res.status).toBe(400);
+    });
+
+    test('correct code verifies, and cannot be reused', async () => {
+        const code = await getCache(`otp:${otpUser.userName}`);
+        expect(code).toBeTruthy();
+
+        const res = await request(app)
+            .post(`/api/v1/user/access/${otpUser.userName}`)
+            .set('x-api-key', API_KEY)
+            .send({ codeVerify: code });
+        expect(res.status).toBe(200);
+
+        const replay = await request(app)
+            .post(`/api/v1/user/access/${otpUser.userName}`)
+            .set('x-api-key', API_KEY)
+            .send({ codeVerify: code });
+        expect(replay.status).toBe(400);
+    });
+});
+
+describe('POST /refresh (token rotation)', () => {
+    test('rotates tokens, and detects reuse of a rotated-out refresh token', async () => {
+        const loginRes = await request(app)
+            .post('/api/v1/user/login')
+            .set('x-api-key', API_KEY)
+            .send({ userNameOrEmail: testUser.email, password: testUser.password });
+        const { refreshToken: oldRefreshToken } = loginRes.body.tokens;
+
+        const refreshRes = await request(app)
+            .post('/api/v1/user/refresh')
+            .set('x-api-key', API_KEY)
+            .set('x-client-id', testUser.userName)
+            .set('authorization', oldRefreshToken);
+
+        expect(refreshRes.status).toBe(200);
+        const { accessToken: newAccessToken, refreshToken: newRefreshToken } = refreshRes.body.tokens;
+        expect(newAccessToken).toBeDefined();
+        expect(newRefreshToken).not.toBe(oldRefreshToken);
+
+        const usedNewToken = await request(app)
+            .get('/api/v1/user/login')
+            .set('x-api-key', API_KEY)
+            .set('x-client-id', testUser.userName)
+            .set('authorization', newAccessToken);
+        expect(usedNewToken.status).toBe(200);
+
+        // presenting the already-rotated-out refresh token again looks like theft
+        const reuseRes = await request(app)
+            .post('/api/v1/user/refresh')
+            .set('x-api-key', API_KEY)
+            .set('x-client-id', testUser.userName)
+            .set('authorization', oldRefreshToken);
+        expect(reuseRes.status).toBe(403);
+
+        // ...and revokes the whole session, including the legitimate new refresh token
+        const afterRevoke = await request(app)
+            .post('/api/v1/user/refresh')
+            .set('x-api-key', API_KEY)
+            .set('x-client-id', testUser.userName)
+            .set('authorization', newRefreshToken);
+        expect(afterRevoke.status).toBe(401);
     });
 });

@@ -14,6 +14,14 @@ const redisClient = require('./helpers/redis');
 
 const app = express();
 
+// Trust the reverse proxy (Nginx/LB) in front of the app, if any, so req.ip and
+// express-rate-limit see the real client IP instead of the proxy's. Set TRUST_PROXY
+// to a hop count (e.g. "1") in production; leave unset for local/dev (no proxy).
+if (process.env.TRUST_PROXY) {
+    const hops = Number(process.env.TRUST_PROXY);
+    app.set('trust proxy', Number.isNaN(hops) ? process.env.TRUST_PROXY : hops);
+}
+
 // init middlewares
 app.use(morgan('dev', { stream: { write: (msg) => logger.info(msg.trim()) } }));
 app.use(helmet({

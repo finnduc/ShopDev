@@ -11,8 +11,8 @@ const userModel = require('../src/models/user.model');
 const { discount } = require('../src/models/discount.model');
 
 const API_KEY = 'test-api-key-for-jest-4';
-const shop = { userName: 'jestdiscshop', email: 'jestdiscshop@example.com', password: 'jestpass123' };
-const buyer = { userName: 'jestdiscbuyer', email: 'jestdiscbuyer@example.com', password: 'jestpass123' };
+const shop = { userName: 'jestdiscshop', email: 'jestdiscshop@example.com', password: 'jestpass123', role: 'shop' };
+const buyer = { userName: 'jestdiscbuyer', email: 'jestdiscbuyer@example.com', password: 'jestpass123' }; // plain 'user' - discount apply/cancel must not require shop role
 
 let shopToken, buyerToken;
 

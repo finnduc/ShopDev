@@ -36,11 +36,12 @@ const searchProductByUser = async ({ keySearch }) => {
     return results;
 }
 
-const publishProductByShop = async ({ product_shop , product_id}) => {
-    const foundShop = await product.findOne({
-        product_shop: product_shop,
-        _id: new Types.ObjectId(product_id)
-    })
+const publishProductByShop = async ({ product_shop , product_id, isAdmin = false }) => {
+    const filter = { _id: new Types.ObjectId(product_id) };
+    if (!isAdmin) {
+        filter.product_shop = product_shop;
+    }
+    const foundShop = await product.findOne(filter)
     if (!foundShop) return null;
 
     foundShop.isDraft = false;
@@ -52,11 +53,12 @@ const publishProductByShop = async ({ product_shop , product_id}) => {
     return foundShop;
 }
 
-const unPublishProductByShop = async ({ product_shop , product_id}) => {
-    const foundShop = await product.findOne({
-        product_shop: product_shop,
-        _id: new Types.ObjectId(product_id)
-    })
+const unPublishProductByShop = async ({ product_shop , product_id, isAdmin = false }) => {
+    const filter = { _id: new Types.ObjectId(product_id) };
+    if (!isAdmin) {
+        filter.product_shop = product_shop;
+    }
+    const foundShop = await product.findOne(filter)
     if (!foundShop) return null;
 
     foundShop.isDraft = true;
@@ -112,8 +114,14 @@ const findAllPublishForShop = async ({ query , limit , skip }) => {
     return await product.find(query).populate('product_shop', 'name email userName').sort({ updateAt: -1}).skip(skip).limit(limit).lean().exec();
 }
 
-const updateProductById = async ({ product_id , payload , model , isNew = true }) => {
-    const result = await model.findOneAndUpdate({ _id: new Types.ObjectId( product_id ) }, payload , { new: isNew });
+const updateProductById = async ({ product_id , payload , model , isNew = true , ownerContext }) => {
+    const filter = { _id: new Types.ObjectId( product_id ) };
+    // ownerContext scopes the update to the caller's own product unless they're an admin -
+    // without this, any authenticated shop could edit (or reassign ownership of) another shop's product
+    if (ownerContext && !ownerContext.isAdmin) {
+        filter.product_shop = ownerContext.shopName;
+    }
+    const result = await model.findOneAndUpdate(filter, payload , { new: isNew });
     await invalidateProductCaches(product_id);
     return result;
 };

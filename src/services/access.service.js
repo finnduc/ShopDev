@@ -35,6 +35,14 @@ const updateConfirmation = async (userName) => {
     return await User.updateOne({ userName }, { confirmationCode: true });
 };
 
+const countByRole = async (role) => {
+    return await User.countDocuments({ role });
+};
+
+const updateRole = async (userName, role) => {
+    return await User.findOneAndUpdate({ userName }, { role }, { new: true }).lean();
+};
+
 const getConfirmation = async (email) => {
     const user = await User.findOne({ email }).select('confirmationCode').lean();
     return user ? user.confirmationCode : null;
@@ -62,5 +70,7 @@ module.exports = {
     updateConfirmation,
     getConfirmation,
     getUser,
-    getConfirmationByData
+    getConfirmationByData,
+    countByRole,
+    updateRole
 };

@@ -1,5 +1,6 @@
 const checkoutService = require('../services/checkout.service');
 const { CREATED, OK } = require('../core/success.respone');
+const { isAdmin } = require('../auth/rbac');
 
 class orderController {
   checkoutReview = async ( req , res , next ) => {
@@ -35,7 +36,8 @@ class orderController {
       message: 'Get order success',
       metadata: await checkoutService.getOrderById({
         userId: req.user,
-        orderId: req.params.orderId
+        orderId: req.params.orderId,
+        isAdmin: isAdmin(req)
       })
     }).send(res);
   }
@@ -45,7 +47,8 @@ class orderController {
       message: 'Order cancelled success',
       metadata: await checkoutService.cancelOrder({
         userId: req.user,
-        orderId: req.params.orderId
+        orderId: req.params.orderId,
+        isAdmin: isAdmin(req)
       })
     }).send(res);
   }

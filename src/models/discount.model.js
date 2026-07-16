@@ -27,6 +27,13 @@ var discountSchema = new Schema({
     collection: COLLECTION_NAME
 });
 
+// enforce uniqueness at the DB level (the app-level check-then-create was a race condition):
+// only ACTIVE discounts must have a unique code per shop, so a deactivated code can still be reissued
+discountSchema.index(
+    { discount_code: 1, discount_shopId: 1 },
+    { unique: true, partialFilterExpression: { discount_is_active: true } }
+);
+
 module.exports = {
     discount: model(DOCUMENTT_NAME, discountSchema)
 };

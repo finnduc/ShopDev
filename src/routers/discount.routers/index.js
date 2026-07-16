@@ -1,10 +1,13 @@
 const express = require('express');
 const DiscountController = require('../../controllers/discount.controller');
 const { authentication } = require('../../auth/authUtils');
+const { requireRole } = require('../../auth/rbac');
 const asyncHandler = require('../../helpers/asyncHandle');
 const validate = require('../../helpers/validate');
 const discountValidation = require('../../validations/discount.validation');
 const router = express.Router();
+
+const requireShop = requireRole('shop', 'admin');
 
 
 /**
@@ -70,7 +73,7 @@ router.use(authentication);
  *       201: { description: Discount code created }
  *       400: { description: Validation error or duplicate active code }
  */
-router.post('/create', validate(discountValidation.create), asyncHandler(DiscountController.createDiscountCode)); // create discount code
+router.post('/create', requireShop, validate(discountValidation.create), asyncHandler(DiscountController.createDiscountCode)); // create discount code
 
 /**
  * @openapi
@@ -93,7 +96,7 @@ router.post('/create', validate(discountValidation.create), asyncHandler(Discoun
  *       200: { description: Discount code updated }
  *       404: { description: Discount code not found }
  */
-router.patch('/update', validate(discountValidation.update), asyncHandler(DiscountController.updateDiscount)); // update discount code
+router.patch('/update', requireShop, validate(discountValidation.update), asyncHandler(DiscountController.updateDiscount)); // update discount code
 
 /**
  * @openapi
@@ -112,7 +115,7 @@ router.patch('/update', validate(discountValidation.update), asyncHandler(Discou
  *     responses:
  *       200: { description: Discount codes for this shop }
  */
-router.get('/listDiscountShop' , asyncHandler(DiscountController.getAllDiscountCodeShop)) // get all discount code of a shop
+router.get('/listDiscountShop' , requireShop, asyncHandler(DiscountController.getAllDiscountCodeShop)) // get all discount code of a shop
 
 /**
  * @openapi
@@ -191,7 +194,7 @@ router.post('/cancel', validate(discountValidation.cancel), asyncHandler(Discoun
  *       200: { description: Discount code deleted }
  *       404: { description: Discount code not found }
  */
-router.post('/deleteDiscount' , validate(discountValidation.deleteDiscount), asyncHandler(DiscountController.deleteDiscount)) // delete Discount
+router.post('/deleteDiscount' , requireShop, validate(discountValidation.deleteDiscount), asyncHandler(DiscountController.deleteDiscount)) // delete Discount
 
 
 module.exports = router;

@@ -2,13 +2,13 @@ const { inventory } = require('../inventory.model');
 
 const insertInventory = async ({
     productId, shopId, stock, location = 'unknow'
-}) => {
-    return await inventory.create({
+}, session) => {
+    return await inventory.create([{
         inven_productId: productId,
         inven_shop: shopId,
         inven_stock: stock,
         inven_location: location
-    })
+    }], { session }).then(docs => docs[0]);
 };
 
 const getInventoryByProduct = async (productId) => {
@@ -16,26 +16,26 @@ const getInventoryByProduct = async (productId) => {
 };
 
 // atomically decrements stock only if enough is available - prevents overselling under concurrent orders
-const reserveInventory = async ({ productId, quantity, reservationId }) => {
+const reserveInventory = async ({ productId, quantity, reservationId }, session) => {
     return await inventory.findOneAndUpdate(
         { inven_productId: productId, inven_stock: { $gte: quantity } },
         {
             $inc: { inven_stock: -quantity },
             $push: { inven_reservations: { reservationId, stock: quantity, createdOn: new Date() } }
         },
-        { new: true }
+        { new: true, session }
     );
 };
 
 // returns previously reserved stock, e.g. when an order is cancelled
-const releaseInventory = async ({ productId, quantity, reservationId }) => {
+const releaseInventory = async ({ productId, quantity, reservationId }, session) => {
     return await inventory.findOneAndUpdate(
         { inven_productId: productId },
         {
             $inc: { inven_stock: quantity },
             $pull: { inven_reservations: { reservationId } }
         },
-        { new: true }
+        { new: true, session }
     );
 };
 

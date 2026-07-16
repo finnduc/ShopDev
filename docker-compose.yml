@@ -12,8 +12,8 @@ services:
       - DB_NAME=shopDEV
       - REDIS_URI=redis://redis:6379
     depends_on:
-      mongo:
-        condition: service_healthy
+      mongo-init:
+        condition: service_completed_successfully
       redis:
         condition: service_healthy
     restart: unless-stopped
@@ -24,8 +24,10 @@ services:
       retries: 3
       start_period: 10s
 
+  # single-node replica set, required for MongoDB transactions (checkout + inventory reservation)
   mongo:
     image: mongo:6
+    command: ["--replSet", "rs0", "--bind_ip_all"]
     ports:
       - "27017:27017"
     volumes:
@@ -36,6 +38,15 @@ services:
       timeout: 5s
       retries: 5
     restart: unless-stopped
+
+  # one-shot: initializes the replica set once mongo is reachable, then exits
+  mongo-init:
+    image: mongo:6
+    depends_on:
+      mongo:
+        condition: service_healthy
+    restart: "no"
+    entrypoint: ["mongosh", "--host", "mongo", "--eval", "try { rs.status().ok } catch (e) { rs.initiate({_id: 'rs0', members: [{_id: 0, host: 'mongo:27017'}]}) }"]
 
   redis:
     image: redis:7-alpine

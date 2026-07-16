@@ -1,6 +1,7 @@
 const express = require('express');
 const InventoryController = require('../../controllers/inventory.controller');
 const { authentication } = require('../../auth/authUtils');
+const { requireRole } = require('../../auth/rbac');
 const asyncHandler = require('../../helpers/asyncHandle');
 const validate = require('../../helpers/validate');
 const inventoryValidation = require('../../validations/inventory.validation');
@@ -53,6 +54,6 @@ router.get('/:productId', asyncHandler(InventoryController.getStock));
  *       403: { description: You do not own this product }
  *       404: { description: Inventory record not found }
  */
-router.post('/:productId/restock', validate(inventoryValidation.restock), asyncHandler(InventoryController.restock));
+router.post('/:productId/restock', requireRole('shop', 'admin'), validate(inventoryValidation.restock), asyncHandler(InventoryController.restock));
 
 module.exports = router;

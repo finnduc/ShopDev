@@ -15,7 +15,8 @@ const API_KEY = 'test-api-key-for-jest-2';
 const shopUser = {
     userName: 'jestshop1',
     email: 'jestshop1@example.com',
-    password: 'jestpass123'
+    password: 'jestpass123',
+    role: 'shop'
 };
 
 let accessToken;

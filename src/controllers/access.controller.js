@@ -12,15 +12,18 @@ const token = require('../utils/createToken');
 const keyTokenService = require('../services/keyToken.service');
 const { creatTokenPair } = require('../auth/authUtils');
 const  logData  = require('../utils/logData');
-const { InternalServerError, BadRequestError } = require('../core/error.respone');
-const { CREATED } = require('../core/success.respone');
+const { InternalServerError, BadRequestError, ForbiddenRequestError } = require('../core/error.respone');
+const { CREATED, OK } = require('../core/success.respone');
+const { getCache, setCache, delCache } = require('../helpers/cache');
 
 const roleShop = ['user', 'admin' , 'shop'];
 
-const codeVerify = creatCodeVerify(6);
+const OTP_TTL_SECONDS = 300; // 5 minutes
+const otpCacheKey = (userName) => `otp:${userName}`;
+
 class AccessController {
     signUp = async (req, res, next) => {
-            const { userName , email, password } = req.body;
+            const { userName , email, password, role } = req.body;
 
             if(!userName || !email || !password) {
                 throw new BadRequestError('Missing required fields', 400);
@@ -45,11 +48,16 @@ class AccessController {
                 email: email.toLowerCase(),
                 password: hashPassword,
                 isConfirmation : false,
-                role : "admin"
+                role : role || 'user' // 'admin' is validated out at the request-validation layer, never trusted from the client here
             });
 
 
             const user = await User.createUser(dataSignup);
+
+            // each signup gets its own OTP, stored server-side with a TTL - never a shared/static code
+            const codeVerify = creatCodeVerify(6);
+            await setCache(otpCacheKey(userName), codeVerify, OTP_TTL_SECONDS);
+
             // send email
             sendEmail({ email, userName, codeVerify }).catch((err) => {
                 console.error('Failed to send verification email:', err.message);
@@ -87,11 +95,9 @@ class AccessController {
     verify = async (req, res) => {
         try {
             const confirmationToken = req.params.confirmationToken;
-            // const userName = confirmation.becrypt( confirmationToken );
-            console.log(confirmationToken)
+            const userName = confirmationToken;
 
             const codeVerifyUser = req.body.codeVerify;
-            console.log(codeVerifyUser)
             if(!codeVerifyUser) {
                 return res.status(400).json({ error: 'Missing required fields' });
             }
@@ -99,9 +105,14 @@ class AccessController {
                 return res.status(400).json({ error: 'Missing required fields' });
             }
 
-            if(codeVerifyUser.toString() === codeVerify.toString()) {
-                console.log('success')
+            const storedCode = await getCache(otpCacheKey(userName));
+            if(!storedCode) {
+                return res.status(400).json({ message: 'Verification code expired or not found, please sign up again' });
+            }
+
+            if(codeVerifyUser.toString() === storedCode.toString()) {
                 await User.updateConfirmation(confirmationToken);
+                await delCache(otpCacheKey(userName));
                 return res.status(200).json({ message: 'Verify success' });
             }
             else {
@@ -163,7 +174,7 @@ class AccessController {
                     }
                 });
 
-                const tokens = await creatTokenPair({user : user.userName  } , publicKey , privateKey);
+                const tokens = await creatTokenPair({user : user.userName , role : user.role } , publicKey , privateKey);
 
                 await keyTokenService.createKeyToken({
                     user: user.userName,
@@ -215,6 +226,30 @@ class AccessController {
         } catch (error) {
             next(error);
         }
+    }
+
+    // admin-only, EXCEPT: if no admin exists yet, any authenticated user may promote
+    // (including themselves) - this bootstraps the very first admin account.
+    updateUserRole = async (req, res, next) => {
+        const adminCount = await User.countByRole('admin');
+        const isBootstrap = adminCount === 0;
+
+        if(!isBootstrap && req.role !== 'admin') {
+            throw new ForbiddenRequestError('Only an admin can change roles', 403);
+        }
+
+        const updated = await User.updateRole(req.params.userName, req.body.role);
+        if(!updated) {
+            throw new BadRequestError('User not found', 400);
+        }
+
+        // force the affected user to log in again so the new role takes effect immediately
+        await keyTokenService.removeKeyByUserName(req.params.userName);
+
+        return new OK({
+            message: 'Role updated success',
+            metadata: updated
+        }).send(res);
     }
 
 };

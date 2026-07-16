@@ -10,7 +10,7 @@ const orderSchema = new Schema({
     totalPrice: { type: Number, required: true },
     totalApplyDiscount: { type: Number, required: true },
     payment: { type: Object, default: {} },
-    user: { type: String, required: true },
+    user: { type: String, required: true, index: true },
     code: { type: String, required: true },
     status: { type: String, default: 'pending', enum: ['pending', 'confirmed', 'shipped', 'cancelled'] },
     message: { type: String },

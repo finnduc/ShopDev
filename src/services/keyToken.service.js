@@ -39,6 +39,21 @@ class keyTokenService {
         await delCache(`keyToken:${userName}`);
         return result;
     }
+
+    // called on every /refresh: rotates the refresh token and remembers the old one
+    // so it can be recognized as "already used" if it's ever presented again
+    static rotateRefreshToken = async ({ userName, oldRefreshToken, newRefreshToken }) => {
+        const updated = await keyTokenModel.findOneAndUpdate(
+            { user: userName },
+            {
+                refreshToken: newRefreshToken,
+                $addToSet: { refreshTokensUsed: oldRefreshToken }
+            },
+            { new: true }
+        );
+        await delCache(`keyToken:${userName}`);
+        return updated;
+    }
 };
 
 module.exports = keyTokenService;

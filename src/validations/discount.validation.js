@@ -23,6 +23,7 @@ const create = Joi.object({
 
 const update = Joi.object({
     codeId: Joi.string().required(),
+    shopName: Joi.string(), // only honored for admin callers - see requireRole/isAdmin in the controller
     updateFields: Joi.object({
         discount_name: Joi.string(),
         discount_desc: Joi.string(),
@@ -51,7 +52,8 @@ const apply = Joi.object({
 });
 
 const deleteDiscount = Joi.object({
-    codeId: Joi.string().required()
+    codeId: Joi.string().required(),
+    shopName: Joi.string() // only honored for admin callers - see requireRole/isAdmin in the controller
 });
 
 const cancel = Joi.object({

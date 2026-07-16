@@ -16,8 +16,8 @@ class InventoryService {
     }
 
     // decrements stock atomically; throws if not enough stock is available
-    static async reserve({ productId, quantity, reservationId }) {
-        const updated = await reserveInventory({ productId, quantity, reservationId });
+    static async reserve({ productId, quantity, reservationId }, session) {
+        const updated = await reserveInventory({ productId, quantity, reservationId }, session);
         if (!updated) {
             throw new BadRequestError(`Insufficient stock for product ${productId}`, 400);
         }
@@ -25,11 +25,11 @@ class InventoryService {
     }
 
     // returns stock previously taken by reserve()
-    static async release({ productId, quantity, reservationId }) {
-        return await releaseInventory({ productId, quantity, reservationId });
+    static async release({ productId, quantity, reservationId }, session) {
+        return await releaseInventory({ productId, quantity, reservationId }, session);
     }
 
-    static async restock({ productId, shopId, quantity }) {
+    static async restock({ productId, shopId, quantity, isAdmin = false }) {
         if (!quantity || quantity <= 0) {
             throw new BadRequestError('quantity must be a positive number', 400);
         }
@@ -38,7 +38,7 @@ class InventoryService {
         if (!inv) {
             throw new NotFoundRequestError('Inventory record not found', 404);
         }
-        if (inv.inven_shop !== shopId) {
+        if (!isAdmin && inv.inven_shop !== shopId) {
             throw new ForbiddenRequestError('You do not own this product', 403);
         }
 

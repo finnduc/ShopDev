@@ -13,7 +13,11 @@ var keyTokenSchema = new Schema({
         type: String,
         required: true
     },
-    refreshTokensUser: {
+    privateKey: {
+        type: String,
+        required: true
+    },
+    refreshTokensUsed: {
         type: Array,
         default: []
     },

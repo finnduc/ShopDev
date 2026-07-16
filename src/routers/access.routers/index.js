@@ -1,6 +1,6 @@
 const express = require('express');
 const accessController = require('../../controllers/access.controller');
-const { authentication } = require('../../auth/authUtils');
+const { authentication, handlerRefreshToken } = require('../../auth/authUtils');
 const asyncHandler = require('../../helpers/asyncHandle');
 const validate = require('../../helpers/validate');
 const { authLimiter } = require('../../helpers/rateLimiter');
@@ -83,6 +83,21 @@ router.post('/access/:confirmationToken', validate(accessValidation.verify), asy
  */
 router.post('/login', validate(accessValidation.login), asyncHandler( accessController.login)); // login
 
+/**
+ * @openapi
+ * /api/v1/user/refresh:
+ *   post:
+ *     tags: [Access]
+ *     summary: Exchange a refresh token for a new access/refresh token pair (rotates the refresh token)
+ *     security: [{ ApiKeyAuth: [], ClientId: [], BearerAuth: [] }]
+ *     description: Send the refresh token (not the access token) in the `authorization` header.
+ *     responses:
+ *       200: { description: New accessToken/refreshToken pair }
+ *       401: { description: Missing/invalid/expired refresh token }
+ *       403: { description: Refresh token reuse detected - all sessions for this user were revoked }
+ */
+router.post('/refresh', handlerRefreshToken); // refresh access token
+
 // authentication
 
 router.use(authentication); // authentication
@@ -114,5 +129,31 @@ router.post('/logout', asyncHandler(accessController.logout)); // logout
  */
 router.get('/login', asyncHandler(accessController.finn));
 
+/**
+ * @openapi
+ * /api/v1/user/{userName}/role:
+ *   patch:
+ *     tags: [Access]
+ *     summary: Change a user's role (admin-only, except to bootstrap the very first admin)
+ *     security: [{ ApiKeyAuth: [], ClientId: [], BearerAuth: [] }]
+ *     parameters:
+ *       - in: path
+ *         name: userName
+ *         required: true
+ *         schema: { type: string }
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required: [role]
+ *             properties:
+ *               role: { type: string, enum: [user, shop, admin] }
+ *     responses:
+ *       200: { description: Role updated; the target user's sessions are revoked }
+ *       403: { description: Caller is not an admin (and an admin already exists) }
+ */
+router.patch('/:userName/role', validate(accessValidation.updateRole), asyncHandler(accessController.updateUserRole));
 
 module.exports = router;

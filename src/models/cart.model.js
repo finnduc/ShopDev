@@ -26,12 +26,13 @@ const cartSchema = new Schema({
     },
     cart_user_id: {
         type: String,
-        required: true
+        required: true,
+        index: true
     }
 
 } , {
     collection: COLLECTION_NAME,
-    timeseries: {
+    timestamps: {
         createdAt: 'createdOn',
         updatedAt: 'modifiedOn'
     }
